@@ -1,3 +1,7 @@
+#ifndef _CRT_SECURE_NO_WARNINGS
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+#include "../include/writer.hpp"
 #include "../include/tick.hpp"
 #include "../include/utils.hpp"
 #include <cstdlib>
@@ -6,38 +10,46 @@
 #include <ios>
 #include <iostream>
 
-std::filesystem::path FILE_PATH =
-    std::filesystem::path(std::getenv("HOME")) / "dev/cpp-data-logger/data.log";
-
-std::filesystem::path FILE_PATH_JSON =
-    std::filesystem::path(std::getenv("HOME")) /
-    "dev/cpp-data-logger/data.json";
-
-int writeTick(Tick &t) {
-  if (!FILE_PATH.parent_path().empty()) {
-    std::filesystem::create_directories(FILE_PATH.parent_path());
+static std::filesystem::path getDataDirectory() {
+  const char *userProfile = std::getenv("USERPROFILE");
+  if (userProfile && *userProfile) {
+    return std::filesystem::path(userProfile) / "dev" / "cpp-data-logger";
   }
-
-  std::fstream file(FILE_PATH, std::ios::app);
-  if (!file) {
-    std::cerr << "Error: cannot create file at: " << FILE_PATH << "\n";
-    return 1;
+  const char *home = std::getenv("HOME");
+  if (home && *home) {
+    return std::filesystem::path(home) / "dev" / "cpp-data-logger";
   }
-  file << formatTick(t) << "\n";
-  return 0;
-};
+  return std::filesystem::current_path() / "data";
+}
 
-int writeTickJson(Tick &t) {
-  if (!FILE_PATH_JSON.parent_path().empty()) {
-    std::filesystem::create_directories(FILE_PATH_JSON.parent_path());
-  }
+std::filesystem::path getLogFilePath() {
+  return getDataDirectory() / "data.log";
+}
 
-  std::fstream file(FILE_PATH_JSON, std::ios::app);
-  if (!file) {
-    std::cerr << "Error: cannot create json file at: " << FILE_PATH_JSON
-              << "\n";
-    return 1;
+std::filesystem::path getJsonFilePath() {
+  return getDataDirectory() / "data.json";
+}
+
+TickFileWriter::TickFileWriter(const std::filesystem::path &path, size_t bufferSize)
+    : buffer_(bufferSize) {
+  if (!path.parent_path().empty()) {
+    std::filesystem::create_directories(path.parent_path());
   }
-  file << formatTickJson(t) << "\n";
-  return 0;
-};
+  file_.rdbuf()->pubsetbuf(buffer_.data(), buffer_.size());
+  file_.open(path, std::ios::out | std::ios::trunc);
+}
+
+TickFileWriter::~TickFileWriter() {
+  if (file_.is_open()) {
+    file_.flush();
+    file_.close();
+  }
+}
+
+void TickFileWriter::write(std::string_view data) {
+  file_.write(data.data(), data.size());
+}
+
+void TickFileWriter::flush() {
+  file_.flush();
+}

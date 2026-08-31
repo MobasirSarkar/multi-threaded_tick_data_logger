@@ -1,0 +1,5 @@
+CompileFlags:
+  Add:
+    - -std=c++23
+    - -D_CRT_SECURE_NO_WARNINGS
+    - -Iinclude
